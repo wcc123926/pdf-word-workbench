@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import Optional, List
 from pydantic import BaseModel, Field
 from uuid import UUID, uuid4
 
@@ -12,6 +12,13 @@ class TaskStatus(str, Enum):
     FAILED = "failed"
 
 
+class BatchStatus(str, Enum):
+    PENDING = "pending"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    PARTIAL_FAILED = "partial_failed"
+
+
 class ConversionTask(BaseModel):
     id: UUID = Field(default_factory=uuid4)
     filename: str
@@ -21,6 +28,25 @@ class ConversionTask(BaseModel):
     completed_at: Optional[datetime] = None
     error_message: Optional[str] = None
     output_file: Optional[str] = None
+    batch_id: Optional[UUID] = None
+
+    class Config:
+        from_attributes = True
+        json_encoders = {
+            datetime: lambda v: v.isoformat() if v else None,
+            UUID: lambda v: str(v),
+        }
+
+
+class Batch(BaseModel):
+    id: UUID = Field(default_factory=uuid4)
+    name: str
+    status: BatchStatus = BatchStatus.PENDING
+    created_at: datetime = Field(default_factory=datetime.now)
+    completed_at: Optional[datetime] = None
+    total_count: int = 0
+    success_count: int = 0
+    failed_count: int = 0
 
     class Config:
         from_attributes = True
@@ -39,6 +65,7 @@ class TaskResponse(BaseModel):
     completed_at: Optional[str] = None
     error_message: Optional[str] = None
     download_url: Optional[str] = None
+    batch_id: Optional[str] = None
 
     @classmethod
     def from_task(cls, task: ConversionTask) -> "TaskResponse":
@@ -51,4 +78,34 @@ class TaskResponse(BaseModel):
             completed_at=task.completed_at.strftime("%Y-%m-%d %H:%M:%S") if task.completed_at else None,
             error_message=task.error_message,
             download_url=f"/api/download/{task.id}" if task.status == TaskStatus.COMPLETED and task.output_file else None,
+            batch_id=str(task.batch_id) if task.batch_id else None,
         )
+
+
+class BatchResponse(BaseModel):
+    id: str
+    name: str
+    status: BatchStatus
+    created_at: str
+    completed_at: Optional[str] = None
+    total_count: int
+    success_count: int
+    failed_count: int
+
+    @classmethod
+    def from_batch(cls, batch: Batch) -> "BatchResponse":
+        return cls(
+            id=str(batch.id),
+            name=batch.name,
+            status=batch.status,
+            created_at=batch.created_at.strftime("%Y-%m-%d %H:%M:%S") if batch.created_at else "",
+            completed_at=batch.completed_at.strftime("%Y-%m-%d %H:%M:%S") if batch.completed_at else None,
+            total_count=batch.total_count,
+            success_count=batch.success_count,
+            failed_count=batch.failed_count,
+        )
+
+
+class BatchUploadResponse(BaseModel):
+    batch: BatchResponse
+    tasks: List[TaskResponse]

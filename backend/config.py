@@ -8,6 +8,7 @@ OUTPUT_DIR = BASE_DIR / "outputs"
 DATA_DIR = BASE_DIR / "data"
 
 TASKS_FILE = DATA_DIR / "tasks.json"
+BATCHES_FILE = DATA_DIR / "batches.json"
 
 MAX_FILE_SIZE = 50 * 1024 * 1024  # 50MB
 ALLOWED_EXTENSIONS = {".pdf"}
