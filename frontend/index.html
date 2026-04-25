@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF 转 Word 工作台</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-content">
+                <h1 class="title">PDF 转 Word 工作台</h1>
+                <p class="subtitle">快速、准确地将 PDF 文件转换为可编辑的 Word 文档</p>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <section class="upload-section">
+                <div class="upload-card">
+                    <div class="upload-header">
+                        <h2>上传文件</h2>
+                        <span class="file-hint">支持 PDF 格式，最大 50MB</span>
+                    </div>
+
+                    <form id="upload-form" class="upload-form">
+                        <div class="task-name-group">
+                            <label for="task-name" class="form-label">任务名称</label>
+                            <input 
+                                type="text" 
+                                id="task-name" 
+                                name="task_name" 
+                                class="form-input"
+                                placeholder="可选，留空将使用文件名"
+                            >
+                        </div>
+
+                        <div 
+                            id="drop-area" 
+                            class="drop-area"
+                            ondragover="handleDragOver(event)"
+                            ondragleave="handleDragLeave(event)"
+                            ondrop="handleDrop(event)"
+                        >
+                            <input 
+                                type="file" 
+                                id="file-input" 
+                                name="file" 
+                                accept=".pdf"
+                                style="display: none;"
+                                onchange="handleFileSelect(event)"
+                            >
+                            <div class="drop-content">
+                                <div class="drop-icon">📄</div>
+                                <p class="drop-text">拖拽 PDF 文件到此处</p>
+                                <p class="drop-or">或</p>
+                                <button 
+                                    type="button" 
+                                    class="select-btn"
+                                    onclick="document.getElementById('file-input').click()"
+                                >
+                                    选择文件
+                                </button>
+                            </div>
+                            <div id="selected-file-info" class="selected-file-info" style="display: none;">
+                                <div class="file-icon">📄</div>
+                                <div class="file-details">
+                                    <span id="selected-filename" class="filename"></span>
+                                    <span id="selected-filesize" class="filesize"></span>
+                                </div>
+                                <button 
+                                    type="button" 
+                                    class="remove-file-btn"
+                                    onclick="clearSelectedFile()"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="upload-actions">
+                            <button 
+                                type="submit" 
+                                id="upload-btn" 
+                                class="upload-btn"
+                                disabled
+                            >
+                                <span class="btn-text">开始转换</span>
+                                <span class="btn-loading" style="display: none;">
+                                    <span class="spinner"></span>
+                                    上传中...
+                                </span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <div id="upload-error" class="error-message" style="display: none;"></div>
+                    <div id="upload-success" class="success-message" style="display: none;"></div>
+                </div>
+            </section>
+
+            <section class="tasks-section">
+                <div class="tasks-header">
+                    <h2>转换记录</h2>
+                    <div class="tasks-actions">
+                        <button 
+                            id="refresh-btn" 
+                            class="refresh-btn"
+                            onclick="loadTasks()"
+                        >
+                            🔄 刷新
+                        </button>
+                    </div>
+                </div>
+
+                <div id="tasks-container">
+                    <div id="tasks-empty" class="empty-state">
+                        <div class="empty-icon">📋</div>
+                        <p class="empty-text">暂无转换记录</p>
+                        <p class="empty-hint">上传 PDF 文件开始转换</p>
+                    </div>
+
+                    <div id="tasks-list" class="tasks-list" style="display: none;"></div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <p>PDF 转 Word 工作台 &copy; 2024</p>
+        </footer>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
