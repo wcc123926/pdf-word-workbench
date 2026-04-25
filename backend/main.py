@@ -128,7 +128,7 @@ async def upload_file(
     if file_size > MAX_FILE_SIZE:
         raise HTTPException(
             status_code=400,
-            detail=f"文件大小超过限制 ({MAX_FILE_SIZE / 1024 / 1024:.0f}MB",
+            detail=f"文件大小超过限制 ({MAX_FILE_SIZE / 1024 / 1024:.0f}MB)",
         )
 
     task_id = uuid.uuid4()

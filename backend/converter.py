@@ -81,9 +81,6 @@ class PDFConverter:
                 paragraph = document.add_paragraph("(本页无文本内容或仅包含图片)")
                 paragraph.italic = True
 
-        if total_pages == 0:
-            raise ValueError("PDF 文件没有可提取的文本内容")
-
         document.save(output_path)
 
 
