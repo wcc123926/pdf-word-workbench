@@ -200,14 +200,13 @@ async def delete_task(task_id: str):
     if not task:
         raise HTTPException(status_code=404, detail="任务不存在")
 
-    if task.output_file:
-        input_path = UPLOAD_DIR / task.output_file
-        if input_path.exists():
-            input_path.unlink()
+    input_pdf = UPLOAD_DIR / f"{task_id}.pdf"
+    if input_pdf.exists():
+        input_pdf.unlink()
 
-    output_path = OUTPUT_DIR / f"{task_id}.docx"
-    if output_path.exists():
-        output_path.unlink()
+    output_docx = OUTPUT_DIR / f"{task_id}.docx"
+    if output_docx.exists():
+        output_docx.unlink()
 
     await task_storage.delete(task_uuid)
 
