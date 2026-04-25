@@ -11,7 +11,7 @@
         <header class="header">
             <div class="header-content">
                 <h1 class="title">PDF 转 Word 工作台</h1>
-                <p class="subtitle">快速、准确地将 PDF 文件转换为可编辑的 Word 文档</p>
+                <p class="subtitle">支持批量转换，记录管理，高效处理文档</p>
             </div>
         </header>
 
@@ -19,19 +19,19 @@
             <section class="upload-section">
                 <div class="upload-card">
                     <div class="upload-header">
-                        <h2>上传文件</h2>
-                        <span class="file-hint">支持 PDF 格式，最大 50MB</span>
+                        <h2>批量上传文件</h2>
+                        <span class="file-hint">支持多个 PDF 文件，单文件最大 50MB</span>
                     </div>
 
                     <form id="upload-form" class="upload-form">
                         <div class="task-name-group">
-                            <label for="task-name" class="form-label">任务名称</label>
+                            <label for="batch-name" class="form-label">批次名称</label>
                             <input 
                                 type="text" 
-                                id="task-name" 
-                                name="task_name" 
+                                id="batch-name" 
+                                name="batch_name" 
                                 class="form-input"
-                                placeholder="可选，留空将使用文件名"
+                                placeholder="可选，留空将自动生成"
                             >
                         </div>
 
@@ -45,14 +45,15 @@
                             <input 
                                 type="file" 
                                 id="file-input" 
-                                name="file" 
+                                name="files" 
                                 accept=".pdf"
+                                multiple
                                 style="display: none;"
                                 onchange="handleFileSelect(event)"
                             >
                             <div class="drop-content">
                                 <div class="drop-icon">📄</div>
-                                <p class="drop-text">拖拽 PDF 文件到此处</p>
+                                <p class="drop-text">拖拽多个 PDF 文件到此处</p>
                                 <p class="drop-or">或</p>
                                 <button 
                                     type="button" 
@@ -62,20 +63,20 @@
                                     选择文件
                                 </button>
                             </div>
-                            <div id="selected-file-info" class="selected-file-info" style="display: none;">
-                                <div class="file-icon">📄</div>
-                                <div class="file-details">
-                                    <span id="selected-filename" class="filename"></span>
-                                    <span id="selected-filesize" class="filesize"></span>
-                                </div>
+                        </div>
+
+                        <div id="selected-files-container" class="selected-files-container" style="display: none;">
+                            <div class="selected-files-header">
+                                <h3>已选择文件</h3>
                                 <button 
                                     type="button" 
-                                    class="remove-file-btn"
-                                    onclick="clearSelectedFile()"
+                                    class="clear-all-btn"
+                                    onclick="clearAllFiles()"
                                 >
-                                    ✕
+                                    清空所有
                                 </button>
                             </div>
+                            <div id="selected-files-list" class="selected-files-list"></div>
                         </div>
 
                         <div class="upload-actions">
@@ -85,7 +86,7 @@
                                 class="upload-btn"
                                 disabled
                             >
-                                <span class="btn-text">开始转换</span>
+                                <span class="btn-text">开始批量转换</span>
                                 <span class="btn-loading" style="display: none;">
                                     <span class="spinner"></span>
                                     上传中...
@@ -100,27 +101,93 @@
             </section>
 
             <section class="tasks-section">
-                <div class="tasks-header">
-                    <h2>转换记录</h2>
-                    <div class="tasks-actions">
-                        <button 
-                            id="refresh-btn" 
-                            class="refresh-btn"
-                            onclick="loadTasks()"
-                        >
-                            🔄 刷新
-                        </button>
+                <div class="tabs-header">
+                    <button class="tab-btn active" data-tab="batches" onclick="switchTab('batches')">
+                        <span class="tab-icon">📦</span>
+                        批次列表
+                    </button>
+                    <button class="tab-btn" data-tab="tasks" onclick="switchTab('tasks')">
+                        <span class="tab-icon">📋</span>
+                        任务列表
+                    </button>
+                </div>
+
+                <div id="tab-batches" class="tab-content">
+                    <div class="filters-bar">
+                        <div class="filter-search">
+                            <input 
+                                type="text" 
+                                id="batch-search" 
+                                class="filter-input"
+                                placeholder="搜索批次名称..."
+                                oninput="applyBatchFilter()"
+                            >
+                        </div>
+                        <div class="filter-actions">
+                            <button 
+                                class="refresh-btn"
+                                onclick="loadBatches()"
+                            >
+                                🔄 刷新
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="batches-container">
+                        <div id="batches-empty" class="empty-state">
+                            <div class="empty-icon">📦</div>
+                            <p class="empty-text">暂无批次记录</p>
+                            <p class="empty-hint">上传 PDF 文件开始批量转换</p>
+                        </div>
+                        <div id="batches-list" class="batches-list" style="display: none;"></div>
                     </div>
                 </div>
 
-                <div id="tasks-container">
-                    <div id="tasks-empty" class="empty-state">
-                        <div class="empty-icon">📋</div>
-                        <p class="empty-text">暂无转换记录</p>
-                        <p class="empty-hint">上传 PDF 文件开始转换</p>
+                <div id="tab-tasks" class="tab-content" style="display: none;">
+                    <div class="filters-bar">
+                        <div class="filter-group">
+                            <label class="filter-label">批次筛选</label>
+                            <select id="task-batch-filter" class="filter-select" onchange="applyTaskFilter()">
+                                <option value="">全部批次</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label class="filter-label">状态筛选</label>
+                            <select id="task-status-filter" class="filter-select" onchange="applyTaskFilter()">
+                                <option value="">全部状态</option>
+                                <option value="pending">等待中</option>
+                                <option value="processing">处理中</option>
+                                <option value="completed">已完成</option>
+                                <option value="failed">失败</option>
+                            </select>
+                        </div>
+                        <div class="filter-search">
+                            <input 
+                                type="text" 
+                                id="task-search" 
+                                class="filter-input"
+                                placeholder="搜索文件名..."
+                                oninput="applyTaskFilter()"
+                            >
+                        </div>
+                        <div class="filter-actions">
+                            <button 
+                                class="refresh-btn"
+                                onclick="loadTasks()"
+                            >
+                                🔄 刷新
+                            </button>
+                        </div>
                     </div>
 
-                    <div id="tasks-list" class="tasks-list" style="display: none;"></div>
+                    <div id="tasks-container">
+                        <div id="tasks-empty" class="empty-state">
+                            <div class="empty-icon">📋</div>
+                            <p class="empty-text">暂无任务记录</p>
+                            <p class="empty-hint">上传 PDF 文件开始转换</p>
+                        </div>
+                        <div id="tasks-list" class="tasks-list" style="display: none;"></div>
+                    </div>
                 </div>
             </section>
         </main>
@@ -128,6 +195,41 @@
         <footer class="footer">
             <p>PDF 转 Word 工作台 &copy; 2024</p>
         </footer>
+    </div>
+
+    <div id="batch-detail-modal" class="modal" style="display: none;">
+        <div class="modal-overlay" onclick="closeBatchDetailModal()"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-batch-name" class="modal-title">批次详情</h3>
+                <button class="modal-close" onclick="closeBatchDetailModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div id="modal-batch-stats" class="batch-stats"></div>
+                <div class="modal-subtitle">任务列表</div>
+                <div id="modal-tasks-list" class="modal-tasks-list"></div>
+            </div>
+            <div class="modal-footer">
+                <button 
+                    id="modal-download-all"
+                    class="btn btn-primary"
+                    style="display: none;"
+                    onclick="downloadAllFromModal()"
+                >
+                    📥 下载全部成功文件
+                </button>
+                <button 
+                    id="modal-delete-batch"
+                    class="btn btn-danger"
+                    onclick="deleteBatchFromModal()"
+                >
+                    🗑️ 删除此批次
+                </button>
+                <button class="btn btn-secondary" onclick="closeBatchDetailModal()">
+                    关闭
+                </button>
+            </div>
+        </div>
     </div>
 
     <div id="toast-container" class="toast-container"></div>
