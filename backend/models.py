@@ -50,5 +50,5 @@ class TaskResponse(BaseModel):
             created_at=task.created_at.strftime("%Y-%m-%d %H:%M:%S") if task.created_at else "",
             completed_at=task.completed_at.strftime("%Y-%m-%d %H:%M:%S") if task.completed_at else None,
             error_message=task.error_message,
-            download_url=f"/api/download/{task.id}" if task.output_file else None,
+            download_url=f"/api/download/{task.id}" if task.status == TaskStatus.COMPLETED and task.output_file else None,
         )
