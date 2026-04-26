@@ -1,11 +1,23 @@
 let selectedFiles = [];
 let pollingInterval = null;
 let currentBatchId = null;
+let currentTaskId = null;
 let allBatches = [];
 let allTasks = [];
 let currentTab = 'batches';
+let selectedQualityStatus = null;
 
 const API_BASE = '';
+
+function getQualityStatusConfig(status) {
+    const config = {
+        available: { text: '可用', class: 'quality-available', icon: '✅' },
+        needs_review: { text: '需复查', class: 'quality-review', icon: '⚠️' },
+        failed: { text: '转换失败', class: 'quality-failed', icon: '❌' },
+        not_marked: { text: '未标记', class: 'quality-not-marked', icon: '📝' },
+    };
+    return config[status] || config.not_marked;
+}
 
 function formatFileSize(bytes) {
     if (bytes === 0) return '0 B';
@@ -457,6 +469,9 @@ function renderTaskItem(task) {
     const status = statusConfig[task.status] || statusConfig.pending;
     const hasDownload = task.status === 'completed' && task.download_url;
     const hasError = task.status === 'failed' && task.error_message;
+    
+    const qualityConfig = getQualityStatusConfig(task.quality_status);
+    const hasQualityMark = task.quality_status && task.quality_status !== 'not_marked';
 
     return `
         <div class="task-item" data-id="${task.id}">
@@ -473,8 +488,15 @@ function renderTaskItem(task) {
                 <div class="task-field">
                     <span class="task-label">状态</span>
                     <span class="task-status ${status.class}">${status.text}</span>
+                    ${hasQualityMark ? `<span class="task-status quality-status ${qualityConfig.class}" title="质量状态: ${qualityConfig.text}">${qualityConfig.icon} ${qualityConfig.text}</span>` : ''}
                     ${hasError ? `<div class="error-detail" title="${escapeHtml(task.error_message)}">${escapeHtml(task.error_message)}</div>` : ''}
                 </div>
+                ${task.page_count ? `
+                <div class="task-field">
+                    <span class="task-label">页数</span>
+                    <span class="task-value">${task.page_count} 页</span>
+                </div>
+                ` : ''}
                 <div class="task-field">
                     <span class="task-label">创建时间</span>
                     <span class="task-value">${task.created_at}</span>
@@ -487,19 +509,25 @@ function renderTaskItem(task) {
                 ` : ''}
             </div>
             <div class="task-actions">
+                <button 
+                    class="action-btn view-btn"
+                    onclick="openTaskDetailModal('${task.id}')"
+                >
+                    🔍 详情
+                </button>
                 ${hasDownload ? `
                     <button 
                         class="action-btn download-btn"
                         onclick="downloadFile('${task.id}', '${escapeHtml(task.filename)}')"
                     >
-                        下载
+                        📥 下载
                     </button>
                 ` : ''}
                 <button 
                     class="action-btn delete-btn"
                     onclick="deleteTask('${task.id}')"
                 >
-                    删除
+                    🗑️ 删除
                 </button>
             </div>
         </div>
@@ -586,15 +614,20 @@ function renderModalTaskItem(task) {
     const status = statusConfig[task.status] || statusConfig.pending;
     const hasDownload = task.status === 'completed' && task.download_url;
     const hasError = task.status === 'failed' && task.error_message;
+    
+    const qualityConfig = getQualityStatusConfig(task.quality_status);
+    const hasQualityMark = task.quality_status && task.quality_status !== 'not_marked';
 
     return `
         <div class="modal-task-item">
-            <div class="modal-task-main">
+            <div class="modal-task-main" onclick="event.stopPropagation(); openTaskDetailModal('${task.id}'); closeBatchDetailModal();" style="cursor: pointer;">
                 <div class="modal-task-icon">📄</div>
                 <div class="modal-task-info">
                     <div class="modal-task-name" title="${escapeHtml(task.filename)}">${escapeHtml(task.filename)}</div>
                     <div class="modal-task-meta">
                         <span class="task-status ${status.class}">${status.text}</span>
+                        ${hasQualityMark ? `<span class="task-status quality-status ${qualityConfig.class}" title="质量状态: ${qualityConfig.text}">${qualityConfig.icon} ${qualityConfig.text}</span>` : ''}
+                        ${task.page_count ? `<span class="task-time">${task.page_count} 页</span>` : ''}
                         <span class="task-time">${task.created_at}</span>
                     </div>
                     ${hasError ? `<div class="error-detail" title="${escapeHtml(task.error_message)}">${escapeHtml(task.error_message)}</div>` : ''}
@@ -604,9 +637,9 @@ function renderModalTaskItem(task) {
                 ${hasDownload ? `
                     <button 
                         class="action-btn download-btn"
-                        onclick="downloadFile('${task.id}', '${escapeHtml(task.filename)}')"
+                        onclick="event.stopPropagation(); downloadFile('${task.id}', '${escapeHtml(task.filename)}')"
                     >
-                        下载
+                        📥 下载
                     </button>
                 ` : ''}
             </div>
@@ -734,6 +767,209 @@ function stopPolling() {
     if (pollingInterval) {
         clearInterval(pollingInterval);
         pollingInterval = null;
+    }
+}
+
+async function openTaskDetailModal(taskId) {
+    currentTaskId = taskId;
+    
+    try {
+        const response = await fetch(`${API_BASE}/api/tasks/${taskId}`);
+        if (!response.ok) {
+            throw new Error('获取任务详情失败');
+        }
+        const task = await response.json();
+
+        document.getElementById('task-detail-name').textContent = task.task_name || task.filename;
+        
+        const statusConfig = {
+            pending: { text: '等待中', class: 'status-pending' },
+            processing: { text: '处理中', class: 'status-processing' },
+            completed: { text: '已完成', class: 'status-completed' },
+            failed: { text: '失败', class: 'status-failed' },
+        };
+        const status = statusConfig[task.status] || statusConfig.pending;
+        
+        const qualityConfig = getQualityStatusConfig(task.quality_status);
+
+        document.getElementById('task-detail-info').innerHTML = `
+            <div class="stat-item">
+                <span class="stat-label">文件名</span>
+                <span class="stat-value" title="${escapeHtml(task.filename)}">${escapeHtml(task.filename)}</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">任务状态</span>
+                <span class="task-status ${status.class}">${status.text}</span>
+            </div>
+            ${task.page_count ? `
+            <div class="stat-item">
+                <span class="stat-label">页数</span>
+                <span class="stat-value">${task.page_count} 页</span>
+            </div>
+            ` : ''}
+            <div class="stat-item">
+                <span class="stat-label">创建时间</span>
+                <span class="stat-value">${task.created_at}</span>
+            </div>
+            ${task.completed_at ? `
+            <div class="stat-item">
+                <span class="stat-label">完成时间</span>
+                <span class="stat-value">${task.completed_at}</span>
+            </div>
+            ` : ''}
+            ${task.error_message ? `
+            <div class="stat-item" style="grid-column: 1 / -1;">
+                <span class="stat-label">错误信息</span>
+                <span class="stat-value" style="color: #ff4d4f;">${escapeHtml(task.error_message)}</span>
+            </div>
+            ` : ''}
+        `;
+
+        const previewSection = document.getElementById('task-preview-section');
+        const pageCountEl = document.getElementById('task-page-count');
+        const textSummaryEl = document.getElementById('task-text-summary');
+        
+        if (task.status === 'completed' && (task.page_count || task.text_summary)) {
+            previewSection.style.display = 'block';
+            
+            pageCountEl.innerHTML = task.page_count 
+                ? `<div class="preview-info"><span class="preview-label">总页数:</span> <span class="preview-value">${task.page_count} 页</span></div>`
+                : '';
+            
+            textSummaryEl.innerHTML = task.text_summary 
+                ? `<div class="preview-info"><span class="preview-label">文本摘要:</span></div>
+                   <div class="summary-content">${escapeHtml(task.text_summary)}</div>`
+                : '<div class="preview-info"><span class="preview-label">文本摘要:</span> <span class="preview-value">（无文本内容）</span></div>';
+        } else {
+            previewSection.style.display = 'none';
+        }
+
+        const qualitySection = document.getElementById('task-quality-section');
+        if (task.status === 'completed' || task.status === 'failed') {
+            qualitySection.style.display = 'block';
+            
+            selectedQualityStatus = task.quality_status || 'not_marked';
+            
+            document.querySelectorAll('.quality-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.status === selectedQualityStatus) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            const noteInput = document.getElementById('quality-note');
+            noteInput.value = task.quality_note || '';
+            
+            const statusDisplay = document.getElementById('quality-status-display');
+            if (task.quality_updated_at && task.quality_status !== 'not_marked') {
+                statusDisplay.style.display = 'block';
+                statusDisplay.innerHTML = `
+                    <div class="quality-history">
+                        <span class="history-label">上次标记:</span>
+                        <span class="task-status quality-status ${qualityConfig.class}">${qualityConfig.icon} ${qualityConfig.text}</span>
+                        <span class="history-time">${task.quality_updated_at}</span>
+                        ${task.quality_note ? `<div class="history-note">备注: ${escapeHtml(task.quality_note)}</div>` : ''}
+                    </div>
+                `;
+            } else {
+                statusDisplay.style.display = 'none';
+            }
+        } else {
+            qualitySection.style.display = 'none';
+        }
+
+        const downloadBtn = document.getElementById('task-detail-download');
+        if (task.status === 'completed' && task.download_url) {
+            downloadBtn.style.display = 'inline-block';
+        } else {
+            downloadBtn.style.display = 'none';
+        }
+
+        document.getElementById('task-detail-modal').style.display = 'flex';
+
+    } catch (error) {
+        console.error('加载任务详情失败:', error);
+        showToast('加载任务详情失败', 'error');
+    }
+}
+
+function closeTaskDetailModal() {
+    document.getElementById('task-detail-modal').style.display = 'none';
+    currentTaskId = null;
+    selectedQualityStatus = null;
+}
+
+function setQualityStatus(status) {
+    selectedQualityStatus = status;
+    
+    document.querySelectorAll('.quality-btn').forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.dataset.status === status) {
+            btn.classList.add('active');
+        }
+    });
+}
+
+async function saveQualityStatus() {
+    if (!currentTaskId) {
+        showToast('请先选择任务', 'error');
+        return;
+    }
+
+    const noteInput = document.getElementById('quality-note');
+    const note = noteInput.value.trim() || null;
+
+    try {
+        const response = await fetch(`${API_BASE}/api/tasks/${currentTaskId}/quality`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                quality_status: selectedQualityStatus || 'not_marked',
+                quality_note: note,
+            }),
+        });
+
+        if (!response.ok) {
+            const data = await response.json();
+            throw new Error(data.detail || '保存失败');
+        }
+
+        showToast('质量标记已保存', 'success');
+        
+        await openTaskDetailModal(currentTaskId);
+        
+        if (currentTab === 'batches') {
+            await loadBatches();
+            if (currentBatchId) {
+                await openBatchDetailModal(currentBatchId);
+            }
+        } else {
+            applyTaskFilter();
+        }
+
+    } catch (error) {
+        console.error('保存质量状态失败:', error);
+        showToast(error.message || '保存失败', 'error');
+    }
+}
+
+async function downloadTaskFromDetail() {
+    if (!currentTaskId) return;
+    
+    const task = allTasks.find(t => t.id === currentTaskId);
+    const filename = task ? task.filename : 'document';
+    
+    await downloadFile(currentTaskId, filename);
+}
+
+async function deleteTaskFromDetail() {
+    if (!currentTaskId) return;
+    
+    if (confirm('确定要删除此任务吗？')) {
+        await deleteTask(currentTaskId);
+        closeTaskDetailModal();
     }
 }
 

@@ -19,7 +19,7 @@ class PDFConverter:
         self,
         input_filename: str,
         output_filename: Optional[str] = None,
-    ) -> Tuple[str, str]:
+    ) -> Tuple[str, str, int, str]:
         input_path = UPLOAD_DIR / input_filename
 
         if not input_path.exists():
@@ -31,16 +31,16 @@ class PDFConverter:
         output_path = OUTPUT_DIR / output_filename
 
         loop = asyncio.get_event_loop()
-        await loop.run_in_executor(
+        result = await loop.run_in_executor(
             None,
             self._convert_sync,
             str(input_path),
             str(output_path),
         )
 
-        return output_filename, str(output_path)
+        return output_filename, str(output_path), result["page_count"], result["text_summary"]
 
-    def _convert_sync(self, input_path: str, output_path: str) -> None:
+    def _convert_sync(self, input_path: str, output_path: str) -> dict:
         document = Document()
 
         title_style = document.styles["Title"]
@@ -61,6 +61,8 @@ class PDFConverter:
         if total_pages == 0:
             raise ValueError("PDF 文件为空或无法读取")
 
+        all_text = []
+
         for page_num, page in enumerate(reader.pages, 1):
             if page_num > 1:
                 document.add_page_break()
@@ -71,6 +73,7 @@ class PDFConverter:
             text = page.extract_text()
 
             if text and text.strip():
+                all_text.append(text.strip())
                 lines = text.split("\n")
                 for line in lines:
                     line = line.strip()
@@ -82,6 +85,26 @@ class PDFConverter:
                 paragraph.italic = True
 
         document.save(output_path)
+
+        full_text = "\n".join(all_text)
+        text_summary = self._generate_summary(full_text)
+
+        return {
+            "page_count": total_pages,
+            "text_summary": text_summary,
+        }
+
+    def _generate_summary(self, text: str, max_length: int = 500) -> str:
+        if not text or not text.strip():
+            return ""
+        
+        text = text.replace("\n", " ").replace("\r", " ")
+        text = " ".join(text.split())
+        
+        if len(text) <= max_length:
+            return text
+        
+        return text[:max_length] + "..."
 
 
 pdf_converter = PDFConverter()

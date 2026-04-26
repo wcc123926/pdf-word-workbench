@@ -232,6 +232,102 @@
         </div>
     </div>
 
+    <div id="task-detail-modal" class="modal" style="display: none;">
+        <div class="modal-overlay" onclick="closeTaskDetailModal()"></div>
+        <div class="modal-content task-detail-modal">
+            <div class="modal-header">
+                <h3 id="task-detail-name" class="modal-title">任务详情</h3>
+                <button class="modal-close" onclick="closeTaskDetailModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div id="task-detail-info" class="task-detail-info"></div>
+                
+                <div class="modal-subtitle">转换预览</div>
+                <div id="task-preview-section" class="task-preview-section">
+                    <div id="task-page-count" class="task-page-count"></div>
+                    <div id="task-text-summary" class="task-text-summary"></div>
+                </div>
+
+                <div class="modal-subtitle">质量标记</div>
+                <div id="task-quality-section" class="task-quality-section">
+                    <div class="quality-status-buttons">
+                        <button 
+                            type="button" 
+                            class="quality-btn quality-available"
+                            data-status="available"
+                            onclick="setQualityStatus('available')"
+                        >
+                            ✅ 可用
+                        </button>
+                        <button 
+                            type="button" 
+                            class="quality-btn quality-review"
+                            data-status="needs_review"
+                            onclick="setQualityStatus('needs_review')"
+                        >
+                            ⚠️ 需复查
+                        </button>
+                        <button 
+                            type="button" 
+                            class="quality-btn quality-failed"
+                            data-status="failed"
+                            onclick="setQualityStatus('failed')"
+                        >
+                            ❌ 转换失败
+                        </button>
+                        <button 
+                            type="button" 
+                            class="quality-btn quality-clear"
+                            data-status="not_marked"
+                            onclick="setQualityStatus('not_marked')"
+                        >
+                            🔄 清除标记
+                        </button>
+                    </div>
+                    <div class="quality-note-group">
+                        <label class="quality-note-label">备注</label>
+                        <textarea 
+                            id="quality-note" 
+                            class="quality-note-input"
+                            placeholder="添加备注信息（可选）..."
+                            rows="3"
+                        ></textarea>
+                    </div>
+                    <div class="quality-actions">
+                        <button 
+                            type="button" 
+                            class="btn btn-primary"
+                            onclick="saveQualityStatus()"
+                        >
+                            💾 保存标记
+                        </button>
+                    </div>
+                    <div id="quality-status-display" class="quality-status-display"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button 
+                    id="task-detail-download"
+                    class="btn btn-primary"
+                    style="display: none;"
+                    onclick="downloadTaskFromDetail()"
+                >
+                    📥 下载文件
+                </button>
+                <button 
+                    id="task-detail-delete"
+                    class="btn btn-danger"
+                    onclick="deleteTaskFromDetail()"
+                >
+                    🗑️ 删除此任务
+                </button>
+                <button class="btn btn-secondary" onclick="closeTaskDetailModal()">
+                    关闭
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div id="toast-container" class="toast-container"></div>
 
     <script src="/static/app.js"></script>

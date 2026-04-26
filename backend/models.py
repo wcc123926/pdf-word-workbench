@@ -12,6 +12,13 @@ class TaskStatus(str, Enum):
     FAILED = "failed"
 
 
+class QualityStatus(str, Enum):
+    AVAILABLE = "available"
+    NEEDS_REVIEW = "needs_review"
+    FAILED = "failed"
+    NOT_MARKED = "not_marked"
+
+
 class BatchStatus(str, Enum):
     PENDING = "pending"
     PROCESSING = "processing"
@@ -29,6 +36,11 @@ class ConversionTask(BaseModel):
     error_message: Optional[str] = None
     output_file: Optional[str] = None
     batch_id: Optional[UUID] = None
+    page_count: Optional[int] = None
+    text_summary: Optional[str] = None
+    quality_status: QualityStatus = QualityStatus.NOT_MARKED
+    quality_note: Optional[str] = None
+    quality_updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -66,6 +78,11 @@ class TaskResponse(BaseModel):
     error_message: Optional[str] = None
     download_url: Optional[str] = None
     batch_id: Optional[str] = None
+    page_count: Optional[int] = None
+    text_summary: Optional[str] = None
+    quality_status: QualityStatus = QualityStatus.NOT_MARKED
+    quality_note: Optional[str] = None
+    quality_updated_at: Optional[str] = None
 
     @classmethod
     def from_task(cls, task: ConversionTask) -> "TaskResponse":
@@ -79,6 +96,11 @@ class TaskResponse(BaseModel):
             error_message=task.error_message,
             download_url=f"/api/download/{task.id}" if task.status == TaskStatus.COMPLETED and task.output_file else None,
             batch_id=str(task.batch_id) if task.batch_id else None,
+            page_count=task.page_count,
+            text_summary=task.text_summary,
+            quality_status=task.quality_status,
+            quality_note=task.quality_note,
+            quality_updated_at=task.quality_updated_at.strftime("%Y-%m-%d %H:%M:%S") if task.quality_updated_at else None,
         )
 
 
@@ -109,3 +131,8 @@ class BatchResponse(BaseModel):
 class BatchUploadResponse(BaseModel):
     batch: BatchResponse
     tasks: List[TaskResponse]
+
+
+class QualityStatusUpdate(BaseModel):
+    quality_status: QualityStatus
+    quality_note: Optional[str] = None

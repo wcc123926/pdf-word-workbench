@@ -8,7 +8,7 @@ from uuid import UUID
 import aiofiles
 
 from backend.config import TASKS_FILE, BATCHES_FILE
-from backend.models import ConversionTask, TaskStatus, Batch, BatchStatus
+from backend.models import ConversionTask, TaskStatus, Batch, BatchStatus, QualityStatus
 
 
 class TaskStorage:
@@ -104,6 +104,8 @@ class TaskStorage:
         status: TaskStatus,
         error_message: Optional[str] = None,
         output_file: Optional[str] = None,
+        page_count: Optional[int] = None,
+        text_summary: Optional[str] = None,
     ) -> Optional[ConversionTask]:
         async with self._lock:
             tasks_data = await self._load_tasks()
@@ -119,8 +121,34 @@ class TaskStorage:
                 task.error_message = error_message
             if output_file:
                 task.output_file = output_file
+            if page_count is not None:
+                task.page_count = page_count
+            if text_summary is not None:
+                task.text_summary = text_summary
             if status == TaskStatus.COMPLETED or status == TaskStatus.FAILED:
                 task.completed_at = datetime.now()
+
+            tasks_data[task_id_str] = self._task_to_dict(task)
+            await self._save_tasks(tasks_data)
+            return task
+
+    async def update_task_quality(
+        self,
+        task_id: UUID,
+        quality_status: QualityStatus,
+        quality_note: Optional[str] = None,
+    ) -> Optional[ConversionTask]:
+        async with self._lock:
+            tasks_data = await self._load_tasks()
+            task_id_str = str(task_id)
+            if task_id_str not in tasks_data:
+                return None
+
+            task_data = tasks_data[task_id_str]
+            task = self._dict_to_task(task_data)
+            task.quality_status = quality_status
+            task.quality_note = quality_note
+            task.quality_updated_at = datetime.now()
 
             tasks_data[task_id_str] = self._task_to_dict(task)
             await self._save_tasks(tasks_data)
@@ -230,9 +258,21 @@ class TaskStorage:
             "error_message": task.error_message,
             "output_file": task.output_file,
             "batch_id": str(task.batch_id) if task.batch_id else None,
+            "page_count": task.page_count,
+            "text_summary": task.text_summary,
+            "quality_status": task.quality_status.value,
+            "quality_note": task.quality_note,
+            "quality_updated_at": task.quality_updated_at.isoformat() if task.quality_updated_at else None,
         }
 
     def _dict_to_task(self, data: Dict) -> ConversionTask:
+        quality_status = QualityStatus.NOT_MARKED
+        if data.get("quality_status"):
+            try:
+                quality_status = QualityStatus(data["quality_status"])
+            except ValueError:
+                pass
+
         return ConversionTask(
             id=UUID(data["id"]),
             filename=data["filename"],
@@ -243,6 +283,11 @@ class TaskStorage:
             error_message=data.get("error_message"),
             output_file=data.get("output_file"),
             batch_id=UUID(data["batch_id"]) if data.get("batch_id") else None,
+            page_count=data.get("page_count"),
+            text_summary=data.get("text_summary"),
+            quality_status=quality_status,
+            quality_note=data.get("quality_note"),
+            quality_updated_at=datetime.fromisoformat(data["quality_updated_at"]) if data.get("quality_updated_at") else None,
         )
 
     def _batch_to_dict(self, batch: Batch) -> Dict:
