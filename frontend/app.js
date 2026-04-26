@@ -6,6 +6,7 @@ let allBatches = [];
 let allTasks = [];
 let currentTab = 'batches';
 let selectedQualityStatus = null;
+let taskDetailFromBatchId = null;
 
 const API_BASE = '';
 
@@ -620,7 +621,7 @@ function renderModalTaskItem(task) {
 
     return `
         <div class="modal-task-item">
-            <div class="modal-task-main" onclick="event.stopPropagation(); openTaskDetailModal('${task.id}'); closeBatchDetailModal();" style="cursor: pointer;">
+            <div class="modal-task-main" onclick="event.stopPropagation(); openTaskDetailFromBatch('${task.id}');" style="cursor: pointer;">
                 <div class="modal-task-icon">📄</div>
                 <div class="modal-task-info">
                     <div class="modal-task-name" title="${escapeHtml(task.filename)}">${escapeHtml(task.filename)}</div>
@@ -645,6 +646,12 @@ function renderModalTaskItem(task) {
             </div>
         </div>
     `;
+}
+
+function openTaskDetailFromBatch(taskId) {
+    taskDetailFromBatchId = currentBatchId;
+    document.getElementById('batch-detail-modal').style.display = 'none';
+    openTaskDetailModal(taskId);
 }
 
 function closeBatchDetailModal() {
@@ -897,6 +904,12 @@ function closeTaskDetailModal() {
     document.getElementById('task-detail-modal').style.display = 'none';
     currentTaskId = null;
     selectedQualityStatus = null;
+    
+    if (taskDetailFromBatchId) {
+        currentBatchId = taskDetailFromBatchId;
+        taskDetailFromBatchId = null;
+        openBatchDetailModal(currentBatchId);
+    }
 }
 
 function setQualityStatus(status) {
@@ -936,17 +949,37 @@ async function saveQualityStatus() {
             throw new Error(data.detail || '保存失败');
         }
 
+        const updatedTask = await response.json();
+        
+        const taskIndex = allTasks.findIndex(t => t.id === currentTaskId);
+        if (taskIndex !== -1) {
+            allTasks[taskIndex] = updatedTask;
+        }
+
         showToast('质量标记已保存', 'success');
-        
-        await openTaskDetailModal(currentTaskId);
-        
-        if (currentTab === 'batches') {
+
+        if (taskDetailFromBatchId) {
+            currentBatchId = taskDetailFromBatchId;
+            taskDetailFromBatchId = null;
+            
+            document.getElementById('task-detail-modal').style.display = 'none';
+            currentTaskId = null;
+            selectedQualityStatus = null;
+            
             await loadBatches();
-            if (currentBatchId) {
-                await openBatchDetailModal(currentBatchId);
-            }
+            await openBatchDetailModal(currentBatchId);
         } else {
-            applyTaskFilter();
+            await openTaskDetailModal(currentTaskId);
+            
+            if (currentTab === 'batches') {
+                await loadBatches();
+            } else {
+                await loadTasksWithFilters(
+                    document.getElementById('task-batch-filter').value || null,
+                    document.getElementById('task-status-filter').value || null,
+                    document.getElementById('task-search').value.toLowerCase() || null
+                );
+            }
         }
 
     } catch (error) {
