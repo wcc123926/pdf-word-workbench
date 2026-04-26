@@ -36,6 +36,8 @@ from backend.models import (
     BatchResponse,
     BatchUploadResponse,
     BatchStatus,
+    QualityStatus,
+    QualityStatusUpdate,
 )
 from backend.storage import task_storage
 
@@ -67,15 +69,18 @@ async def process_conversion(task_id: uuid.UUID) -> None:
 
         output_filename = f"{task_id}.docx"
 
-        await pdf_converter.convert(
+        result = await pdf_converter.convert(
             input_filename=input_filename,
             output_filename=output_filename,
         )
+        output_filename, output_path, page_count, text_summary = result
 
         await task_storage.update_task_status(
             task_id,
             TaskStatus.COMPLETED,
             output_file=output_filename,
+            page_count=page_count,
+            text_summary=text_summary,
         )
 
     except Exception as e:
@@ -428,3 +433,26 @@ async def delete_batch(batch_id: str):
     await task_storage.delete_batch(batch_uuid)
 
     return JSONResponse(content={"message": "批次及所有任务已删除"}, status_code=200)
+
+
+@app.put("/api/tasks/{task_id}/quality", response_model=TaskResponse)
+async def update_task_quality(task_id: str, update_data: QualityStatusUpdate):
+    try:
+        task_uuid = uuid.UUID(task_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="无效的任务 ID 格式")
+
+    task = await task_storage.get_task_by_id(task_uuid)
+    if not task:
+        raise HTTPException(status_code=404, detail="任务不存在")
+
+    updated_task = await task_storage.update_task_quality(
+        task_uuid,
+        update_data.quality_status,
+        update_data.quality_note,
+    )
+
+    if task.batch_id:
+        await task_storage.update_batch_status(task.batch_id)
+
+    return TaskResponse.from_task(updated_task)
